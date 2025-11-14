@@ -48,8 +48,8 @@ export default function Claim() {
   const rphone = params.get("rphone") || "";
   const item = ITEMS[itemId];
 
-  // ✅ Fix: derive the icon component once, then use <ItemIcon />
-  const ItemIcon = (item ? item.Icon : ITEMS.latte.Icon);
+  // Icon for the drink
+  const ItemIcon = item ? item.Icon : ITEMS.latte.Icon;
 
   // Venue from URL (supports demo + live)
   const venueId = params.get("venue") || "";
@@ -80,14 +80,25 @@ export default function Claim() {
   const [error, setError] = useState("");
 
   const [profile, setProfile] = useState(null);
+
+  // 🔑 IMPORTANT CHANGE:
+  // If this link requires signup, IGNORE any existing profile in localStorage.
+  // Otherwise (signupRequired = false), we load the profile normally.
   useEffect(() => {
+    if (signupRequired) {
+      setProfile(null);
+      return;
+    }
     try {
       const raw = localStorage.getItem(PROFILE_KEY);
       setProfile(raw ? JSON.parse(raw) : null);
     } catch {
       setProfile(null);
     }
-  }, []);
+  }, [signupRequired]);
+
+  // Gate: only show signup form + block claim when (signupRequired === true AND profile is still null)
+  const needSignupGate = signupRequired && !profile;
 
   useEffect(() => {
     if (!id || !item) {
@@ -97,8 +108,6 @@ export default function Claim() {
     const existing = localStorage.getItem(storageKey);
     setClaimed(existing === "claimed");
   }, [id, item, storageKey]);
-
-  const needSignupGate = signupRequired && !profile;
 
   const handleCreateProfile = (e) => {
     e.preventDefault();
@@ -110,9 +119,10 @@ export default function Claim() {
       alert("Please enter your name and at least an email or phone.");
       return;
     }
-    const p = { name, email, phone, createdAt: Date.now() };
+    const p = { id: `u-${Date.now()}`, name, email, phone, createdAt: Date.now() };
     localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
     setProfile(p);
+    setError("");
   };
 
   const qrValue = useMemo(() => {
@@ -143,13 +153,17 @@ export default function Claim() {
     }
     localStorage.setItem(storageKey, "claimed");
     setClaimed(true);
+    setError("");
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-100 to-purple-200 flex flex-col items-center p-6">
       <div className="w-full max-w-xl">
         <div className="flex items-center gap-3 mb-6">
-          <Button className="bg-white/70 hover:bg-white text-purple-700 flex items-center gap-2" onClick={() => navigate("/")}>
+          <Button
+            className="bg-white/70 hover:bg-white text-purple-700 flex items-center gap-2"
+            onClick={() => navigate("/")}
+          >
             <ArrowLeft size={18} /> Home
           </Button>
           <h1 className="text-3xl font-bold text-purple-700">Claim your Shout</h1>
@@ -157,39 +171,82 @@ export default function Claim() {
 
         {!item || !id ? (
           <Card className="text-center">
-            <div className="flex justify-center mb-3 text-orange-600"><AlertTriangle /></div>
+            <div className="flex justify-center mb-3 text-orange-600">
+              <AlertTriangle />
+            </div>
             <p className="text-gray-800 font-semibold mb-2">Invalid link</p>
             <p className="text-gray-600">Ask your friend to resend the shout.</p>
           </Card>
         ) : !venue ? (
           <Card className="text-center py-8">
-            <div className="flex justify-center mb-3 text-orange-600"><AlertTriangle /></div>
-            <h2 className="text-2xl font-bold text-purple-700 mb-2">This shout is missing a venue</h2>
-            <p className="text-gray-700 mb-6">Ask your friend to resend with a selected venue.</p>
-            <Link to="/" className="rounded-2xl px-4 py-3 bg-white hover:bg-purple-50 text-purple-700 shadow inline-block">Back to Home</Link>
+            <div className="flex justify-center mb-3 text-orange-600">
+              <AlertTriangle />
+            </div>
+            <h2 className="text-2xl font-bold text-purple-700 mb-2">
+              This shout is missing a venue
+            </h2>
+            <p className="text-gray-700 mb-6">
+              Ask your friend to resend with a selected venue.
+            </p>
+            <Link
+              to="/"
+              className="rounded-2xl px-4 py-3 bg-white hover:bg-purple-50 text-purple-700 shadow inline-block"
+            >
+              Back to Home
+            </Link>
           </Card>
         ) : (
           <Card className="py-8 text-center">
-            {/* Signup gate (if required) */}
+            {/* Signup gate (only when signupRequired && no profile yet) */}
             {needSignupGate && (
               <div className="mb-6 text-left inline-block w-full max-w-md">
                 <p className="text-sm text-gray-700 mb-3">
                   To claim this shout, please create your free Shout profile.
                 </p>
-                <form onSubmit={handleCreateProfile} className="bg-white/80 rounded-2xl p-4 shadow space-y-3">
+                <form
+                  onSubmit={handleCreateProfile}
+                  className="bg-white/80 rounded-2xl p-4 shadow space-y-3"
+                >
                   <div>
-                    <label className="block text-xs text-gray-500 mb-1">Name</label>
-                    <input name="name" required className="w-full rounded-xl border p-2" placeholder="Your name" />
+                    <label className="block text-xs text-gray-500 mb-1">
+                      Name
+                    </label>
+                    <input
+                      name="name"
+                      required
+                      className="w-full rounded-xl border p-2"
+                      placeholder="Your name"
+                    />
                   </div>
                   <div>
-                    <label className="block text-xs text-gray-500 mb-1">Email</label>
-                    <input name="email" type="email" defaultValue={remail} className="w-full rounded-xl border p-2" placeholder="you@example.com" />
+                    <label className="block text-xs text-gray-500 mb-1">
+                      Email
+                    </label>
+                    <input
+                      name="email"
+                      type="email"
+                      defaultValue={remail}
+                      className="w-full rounded-xl border p-2"
+                      placeholder="you@example.com"
+                    />
                   </div>
                   <div>
-                    <label className="block text-xs text-gray-500 mb-1">Phone</label>
-                    <input name="phone" defaultValue={rphone} className="w-full rounded-xl border p-2" placeholder="+61..." />
+                    <label className="block text-xs text-gray-500 mb-1">
+                      Phone
+                    </label>
+                    <input
+                      name="phone"
+                      defaultValue={rphone}
+                      className="w-full rounded-xl border p-2"
+                      placeholder="+61..."
+                    />
                   </div>
-                  <Button type="submit" className="bg-purple-600 hover:bg-purple-700 text-white w-full">Create profile</Button>
+                  <Button
+                    type="submit"
+                    className="bg-purple-600 hover:bg-purple-700 text-white w-full"
+                  >
+                    Create profile
+                  </Button>
                 </form>
               </div>
             )}
@@ -207,7 +264,10 @@ export default function Claim() {
             <p className="text-gray-700 mb-4">Redeem only at:</p>
             <div className="text-left inline-block bg-white/80 rounded-2xl p-4 shadow mb-4">
               <p className="font-semibold text-gray-800">
-                {venue.name} <span className="text-xs uppercase text-gray-400 ml-1">{venue.type}</span>
+                {venue.name}{" "}
+                <span className="text-xs uppercase text-gray-400 ml-1">
+                  {venue.type}
+                </span>
               </p>
               <p className="text-sm text-gray-600">{venue.address}</p>
               <a
@@ -216,7 +276,7 @@ export default function Claim() {
                 rel="noreferrer"
                 className="mt-2 inline-flex items-center gap-2 rounded-xl px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm"
               >
-                <MapPin size={16}/> Open in Maps
+                <MapPin size={16} /> Open in Maps
               </a>
             </div>
 
@@ -226,24 +286,39 @@ export default function Claim() {
               <>
                 <div className="flex gap-3 justify-center mb-2">
                   <Button
-                    className={`text-white flex items-center gap-2 ${needSignupGate ? "bg-gray-400 cursor-not-allowed" : "bg-purple-600 hover:bg-purple-700"}`}
+                    className={`text-white flex items-center gap-2 ${
+                      needSignupGate ? "bg-gray-400 cursor-not-allowed" : "bg-purple-600 hover:bg-purple-700"
+                    }`}
                     onClick={handleClaim}
                     aria-disabled={needSignupGate}
                   >
                     <Check size={18} /> Claim now
                   </Button>
-                  <Link to="/" className="rounded-2xl px-4 py-3 bg-white hover:bg-purple-50 text-purple-700 shadow">Maybe later</Link>
+                  <Link
+                    to="/"
+                    className="rounded-2xl px-4 py-3 bg-white hover:bg-purple-50 text-purple-700 shadow"
+                  >
+                    Maybe later
+                  </Link>
                 </div>
                 <p className="text-xs text-gray-500">
-                  {needSignupGate ? "(Create a profile to enable claiming.)" : "(Demo) Once claimed on this device, this link can’t be used again."}
+                  {needSignupGate
+                    ? "(Create a profile to enable claiming.)"
+                    : "(Demo) Once claimed on this device, this link can’t be used again."}
                 </p>
               </>
             ) : (
               <>
                 <div className="mt-6 flex flex-col items-center">
-                  <p className="text-sm text-gray-600 mb-2">Show this QR to the merchant to redeem:</p>
+                  <p className="text-sm text-gray-600 mb-2">
+                    Show this QR to the merchant to redeem:
+                  </p>
                   <div className="bg-white p-4 rounded-2xl shadow">
-                    <QRCode value={qrValue} size={200} style={{ height: "auto", maxWidth: "100%", width: "200px" }} />
+                    <QRCode
+                      value={qrValue}
+                      size={200}
+                      style={{ height: "auto", maxWidth: "100%", width: "200px" }}
+                    />
                   </div>
                   <p className="mt-2 text-xs text-gray-500 max-w-sm break-all">
                     Backup code: <span className="font-mono">{shortCode}</span>
