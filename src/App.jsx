@@ -295,6 +295,25 @@ function saveState(partial) {
   } catch {}
 }
 
+/* ---------------- Favourites (your personal combos) ---------------- */
+const FAVOURITES_KEY = "shout:favourites";
+
+function loadFavourites() {
+  try {
+    const raw = localStorage.getItem(FAVOURITES_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFavourites(list) {
+  try {
+    localStorage.setItem(FAVOURITES_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+
 /* ---------------- Suburb lookup & map link ---------------- */
 const LOCAL_SUBURB_LOOKUP = {
   "brisbane city": { lat: -27.4698, lon: 153.0251 },
@@ -382,6 +401,40 @@ export default function App() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
 
+    // your favourites: venue + item combos
+  const [favourites, setFavourites] = useState(loadFavourites());
+
+    useEffect(() => {
+    saveFavourites(favourites);
+  }, [favourites]);
+
+  function addCurrentToFavourites() {
+    if (!selectedVenue || !menuItem) return;
+
+    const already = favourites.some(
+      (f) =>
+        f.venueId === selectedVenue.id &&
+        f.itemId === menuItem.id
+    );
+    if (already) return; // don’t duplicate
+
+    const fav = {
+      id: `fav-${Date.now()}`,
+      venueId: selectedVenue.id,
+      venueName: selectedVenue.name,
+      venueType: selectedVenue.type,
+      venueAddress: selectedVenue.address,
+      venueLat: selectedVenue.lat,
+      venueLon: selectedVenue.lon,
+      itemId: menuItem.id,
+      itemName: menuItem.name,
+      priceCents: menuItem.priceCents ?? null,
+    };
+
+    setFavourites((prev) => [...prev, fav]);
+  }
+
+
   // Auth guard
   useEffect(() => {
     try {
@@ -447,6 +500,10 @@ export default function App() {
   useEffect(() => {
     saveState({ xp, shouts, streak, lastShoutDate });
   }, [xp, shouts, streak, lastShoutDate]);
+
+    useEffect(() => { saveState({ xp, shouts, streak, lastShoutDate }); }, [xp, shouts, streak, lastShoutDate]);
+  useEffect(() => { saveFavourites(favourites); }, [favourites]);
+
 
   const canSend = useMemo(
     () => recipient && selectedVenue && menuItem,
@@ -898,6 +955,59 @@ export default function App() {
               )}
             </Card>
 
+                        {/* Quick pick from your favourites */}
+            <Card className="mb-4">
+              <CardHeader>Quick pick from your favourites</CardHeader>
+              {favourites.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  Save a venue + item combo and it will show up here.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {favourites.map((fav) => (
+                    <button
+                      key={fav.id}
+                      type="button"
+                      onClick={() => {
+                        // restore venue
+                        const v = {
+                          id: fav.venueId,
+                          name: fav.venueName,
+                          type: fav.venueType,
+                          address: fav.venueAddress,
+                          lat: fav.venueLat,
+                          lon: fav.venueLon,
+                        };
+                        setSelectedVenue(v);
+
+                        // restore a minimal menu with this item selected
+                        const mi = {
+                          id: fav.itemId,
+                          name: fav.itemName,
+                          priceCents: fav.priceCents,
+                        };
+                        setMenu([mi]);
+                        setMenuItem(mi);
+                      }}
+                      className="w-full text-left rounded-xl border border-purple-200 bg-white hover:bg-purple-50 p-3 flex justify-between items-center transition"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-gray-800 truncate">
+                          {fav.itemName} @ {fav.venueName}
+                        </p>
+                        <p className="text-xs text-gray-500 truncate">
+                          {fav.venueAddress}
+                        </p>
+                      </div>
+                      <span className="text-xs text-purple-600 font-medium">
+                        Favourite
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Card>
+
             {/* 1. Venue selection */}
             <Card className="mb-4">
               <CardHeader>1. Choose a venue (required)</CardHeader>
@@ -1153,6 +1263,15 @@ export default function App() {
                     );
                   })}
                 </div>
+              )}
+                            {selectedVenue && menuItem && (
+                <button
+                  type="button"
+                  onClick={addCurrentToFavourites}
+                  className="mt-3 text-xs text-purple-700 underline"
+                >
+                  ⭐ Save this venue + item to my favourites
+                </button>
               )}
             </Card>
 

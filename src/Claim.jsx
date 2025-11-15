@@ -329,6 +329,42 @@ export default function Claim() {
                 </p>
               </>
             )}
+                        {/* App download section */}
+            <div className="mt-8 pt-4 border-t border-purple-100">
+              <p className="text-xs text-gray-500 mb-3">
+                Love this? Get the Shout app on your phone:
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                {/* Fake App Store button */}
+                <a
+                  href="#"
+                  onClick={(e) => e.preventDefault()}
+                  className="flex items-center gap-2 rounded-xl border border-black/10 bg-black text-white px-4 py-2 text-xs shadow-sm hover:bg-black/90 transition"
+                >
+                  <div className="text-2xl leading-none"></div>
+                  <div className="flex flex-col items-start leading-tight">
+                    <span className="text-[10px] uppercase tracking-wide">Download on the</span>
+                    <span className="text-sm font-semibold">App Store</span>
+                  </div>
+                </a>
+
+                {/* Fake Google Play button */}
+                <a
+                  href="#"
+                  onClick={(e) => e.preventDefault()}
+                  className="flex items-center gap-2 rounded-xl border border-black/10 bg-white text-black px-4 py-2 text-xs shadow-sm hover:bg-gray-50 transition"
+                >
+                  <div className="w-4 h-4 rounded-[4px] bg-gradient-to-br from-green-400 via-yellow-400 to-blue-500" />
+                  <div className="flex flex-col items-start leading-tight">
+                    <span className="text-[10px] uppercase tracking-wide">Get it on</span>
+                    <span className="text-sm font-semibold">Google Play</span>
+                  </div>
+                </a>
+              </div>
+              <p className="mt-2 text-[10px] text-gray-400 text-center">
+                (Demo only — wire these buttons to the real stores later.)
+              </p>
+            </div>
           </Card>
         )}
       </div>
